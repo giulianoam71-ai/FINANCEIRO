@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Controle Financeiro</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+    body { background: #f0f4f8; padding: 20px; max-width: 900px; margin: 0 auto; }
+    h1 { color: #2d3748; text-align: center; margin-bottom: 30px; }
+    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    input, select, button { width: 100%; padding: 10px; margin: 6px 0; border-radius: 6px; border: 1px solid #ddd; font-size: 16px; }
+    button { background: #2b6cb0; color: white; border: none; cursor: pointer; font-weight: bold; margin-top: 10px; }
+    button:hover { background: #2c5282; }
+    .receita { color: #2f855a; }
+    .despesa { color: #e53e3e; }
+    .transacao { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; align-items: center; }
+    .deletar { background: #e53e3e; padding: 5px 10px; font-size: 14px; width: auto; }
+    .resumo { display: flex; gap: 15px; flex-wrap: wrap; }
+    .resumo div { flex: 1; min-width: 140px; padding: 15px; border-radius: 8px; text-align: center; font-weight: bold; }
+    .saldo-positivo { background: #f0fff4; color: #2f855a; }
+    .saldo-negativo { background: #fff5f5; color: #c53030; }
+  </style>
+</head>
+<body>
+  <h1>💰 Controle Financeiro</h1>
+
+  <div class="card">
+    <h3>Adicionar Transação</h3>
+    <input type="text" id="descricao" placeholder="Descrição">
+    <input type="number" id="valor" placeholder="Valor" step="0.01">
+    <select id="tipo">
+      <option value="receita">Receita (+)</option>
+      <option value="despesa">Despesa (-)</option>
+    </select>
+    <button onclick="adicionar()">Adicionar</button>
+  </div>
+
+  <div class="card resumo">
+    <div>Receitas<br><span id="r" class="receita">R$ 0,00</span></div>
+    <div>Despesas<br><span id="d" class="despesa">R$ 0,00</span></div>
+    <div id="saldo" class="saldo-positivo">Saldo<br><span id="s">R$ 0,00</span></div>
+  </div>
+
+  <div class="card">
+    <h3>Histórico</h3>
+    <div id="lista"></div>
+  </div>
+
+  <script>
+    const API = '/api/transacoes';
+
+    async function carregar() {
+      const res = await fetch(API);
+      const lista = await res.json();
+      const el = document.getElementById('lista');
+      el.innerHTML = '';
+      let r = 0, d = 0;
+      
+      lista.forEach(t => {
+        if (t.tipo === 'receita') r += parseFloat(t.valor);
+        else d += parseFloat(t.valor);
+        el.innerHTML += `
+          <div class="transacao">
+            <div><strong>${t.descricao}</strong><br>
+              <span class="${t.tipo}">${t.tipo === 'receita' ? '+' : '-'} R$ ${parseFloat(t.valor).toFixed(2)}</span>
+            </div>
+            <button class="deletar" onclick="excluir(${t.id})">✕</button>
+          </div>
+        `;
+      });
+      
+      const saldoValor = r - d;
+      document.getElementById('r').textContent = `R$ ${r.toFixed(2)}`;
+      document.getElementById('d').textContent = `R$ ${d.toFixed(2)}`;
+      document.getElementById('s').textContent = `R$ ${saldoValor.toFixed(2)}`;
+      document.getElementById('saldo').className = saldoValor >= 0 ? 'saldo-positivo' : 'saldo-negativo';
+    }
+
+    async function adicionar() {
+      const descricao = document.getElementById('descricao').value;
+      const valor = document.getElementById('valor').value;
+      const tipo = document.getElementById('tipo').value;
+      if (!descricao || !valor) return alert('Preencha todos os campos!');
+      
+      await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ descricao, valor, tipo })
+      });
+      
+      document.getElementById('descricao').value = '';
+      document.getElementById('valor').value = '';
+      carregar();
+    }
+
+    async function excluir(id) {
+      if (confirm('Excluir essa transação?')) {
+        await fetch(`${API}/${id}`, { method: 'DELETE' });
+        carregar();
+      }
+    }
+
+    carregar();
+  </script>
+</body>
+</html>
